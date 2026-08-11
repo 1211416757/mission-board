@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>撤离行动 · 自定义主线版</title>
+<style>
+  :root { --bg:#0a0e14; --panel:#131820; --gold:#f0c060; --cyan:#39c5cf; --red:#ff5577; --green:#5cc26f; --text:#c8d0d8; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Courier New',monospace; padding:16px; min-height:100vh; }
+  h1 { color:var(--cyan); text-align:center; font-size:1.5rem; margin-bottom:4px; letter-spacing:2px; }
+  .subtitle { text-align:center; color:#6a7a8a; font-size:0.8rem; margin-bottom:20px; }
+
+  .rank-bar { background:var(--panel); border:1px solid #2a3040; border-radius:8px; padding:12px 16px; margin-bottom:16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .rank-icon { font-size:2rem; }
+  .rank-info { flex:1; min-width:150px; }
+  .rank-name { color:var(--cyan); font-weight:bold; font-size:1.1rem; }
+  .xp-bar-outer { background:#1a2030; border-radius:4px; height:14px; margin-top:6px; overflow:hidden; }
+  .xp-bar-inner { background:linear-gradient(90deg, #39c5cf, #5cc26f); height:100%; width:0%; transition:width 0.4s; border-radius:4px; }
+  .xp-text { font-size:0.7rem; color:#8898a8; margin-top:2px; }
+
+  .currencies { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .cur { background:var(--panel); border:1px solid #2a3040; border-radius:6px; padding:8px 14px; display:flex; align-items:center; gap:6px; font-size:0.9rem; }
+  .cur .icon { font-size:1.2rem; }
+  .cur .val { color:var(--gold); font-weight:bold; }
+
+  .tabs { display:flex; gap:4px; margin-bottom:12px; flex-wrap:wrap; }
+  .tab-btn { background:var(--panel); border:1px solid #2a3040; color:#8898a8; padding:8px 12px; border-radius:6px 6px 0 0; cursor:pointer; font-family:inherit; font-size:0.85rem; transition:0.2s; }
+  .tab-btn.active { background:#1a2535; color:var(--cyan); border-bottom-color:#1a2535; }
+
+  .section { background:var(--panel); border:1px solid #2a3040; border-radius:0 8px 8px 8px; padding:16px; margin-bottom:16px; }
+  .section h3 { color:var(--gold); margin-bottom:12px; font-size:1rem; display:flex; align-items:center; gap:8px; }
+  .section h3.event-title { color:var(--red); animation:pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.5;} }
+
+  .task-card { background:#0f1720; border:1px solid #1e2a38; border-radius:6px; padding:12px; margin-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .task-card.done { opacity:0.5; border-color:#2a3a20; }
+  .task-icon { font-size:1.3rem; }
+  .task-info { flex:1; min-width:120px; }
+  .task-name { font-weight:bold; font-size:0.9rem; }
+  .task-reward { font-size:0.7rem; color:#6a7a8a; }
+  .btn { padding:6px 14px; border-radius:4px; border:none; cursor:pointer; font-family:inherit; font-weight:bold; font-size:0.8rem; transition:0.2s; }
+  .btn-do { background:#2a4a3a; color:#5cc26f; border:1px solid #3a5a4a; }
+  .btn-do:hover { background:#3a5a4a; }
+  .btn-done { background:#1a2a1a; color:#3a5a3a; border:1px solid #2a3a2a; cursor:default; }
+  .btn-event { background:#4a1a2a; color:#ff7799; border:1px solid #5a2a3a; }
+  .btn-event:hover { background:#5a2a3a; }
+  .btn-reset { background:#2a1a1a; color:#ff5577; border:1px solid #3a2a2a; }
+  .btn-save { background:#2a2a4a; color:#7799ff; border:1px solid #3a3a5a; }
+  .btn-save:hover { background:#3a3a5a; }
+  .btn-load { background:#4a3a2a; color:#f0c060; border:1px solid #5a4a3a; }
+  .btn-load:hover { background:#5a4a3a; }
+  .btn-export { background:#2a3a2a; color:#5cc26f; border:1px solid #3a4a3a; }
+  .btn-export:hover { background:#3a4a3a; }
+  .btn-small { padding:4px 10px; font-size:0.7rem; }
+  .btn-danger { background:#4a1a1a; color:#ff5577; border:1px solid #5a2a2a; }
+
+  .event-banner { background:linear-gradient(135deg, #1a0a10, #0a101a); border:2px solid #ff3355; border-radius:8px; padding:14px; margin-bottom:12px; text-align:center; }
+  .event-banner .big { font-size:1.3rem; color:var(--red); font-weight:bold; }
+  .event-banner .timer { color:var(--gold); font-size:0.9rem; margin-top:4px; }
+
+  .streak { color:var(--gold); font-size:0.8rem; }
+
+  .admin-row { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+  .admin-row label { min-width:60px; font-size:0.8rem; color:#8898a8; }
+  .admin-row input, .admin-row select { background:#0f1720; border:1px solid #2a3040; color:var(--text); padding:4px 8px; border-radius:4px; font-family:inherit; }
+  .admin-row input[type="text"] { width:120px; }
+  .admin-row input[type="number"] { width:70px; }
+  .admin-section { margin-bottom:20px; border-left:2px solid #ff5577; padding-left:12px; }
+  .admin-section h4 { color:var(--red); margin-bottom:8px; font-size:0.9rem; }
+
+  .save-slot { background:#0f1720; border:1px solid #2a3040; border-radius:6px; padding:10px; margin-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .save-slot .slot-icon { font-size:1.5rem; }
+  .save-slot .slot-info { flex:1; min-width:100px; }
+  .save-slot .slot-name { font-weight:bold; }
+  .save-slot .slot-time { font-size:0.7rem; color:#6a7a8a; }
+
+  .storyline-card { background:#0f1720; border:1px solid #2a3040; border-radius:8px; padding:12px; margin-bottom:12px; }
+  .storyline-header { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .storyline-header .story-title { color:var(--cyan); font-weight:bold; flex:1; }
+  .custom-task-list { margin-left:20px; }
+
+  .reset-area { margin-top:20px; text-align:center; opacity:0.6; }
+
+  @media (max-width:480px) {
+    body { padding:8px; }
+    .task-card { flex-direction:column; align-items:flex-start; }
+    .admin-row { flex-direction:column; align-items:flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🎯 撤离行动 · 自定义主线</h1>
+<div class="subtitle">战术任务面板 · 可自由编写主线剧情与任务</div>
+
+<!-- 段位栏 -->
+<div class="rank-bar">
+  <div class="rank-icon" id="rankIcon">🔰</div>
+  <div class="rank-info">
+    <div class="rank-name" id="rankName">行动新兵</div>
+    <div class="xp-bar-outer"><div class="xp-bar-inner" id="xpBar"></div></div>
+    <div class="xp-text" id="xpText">0 / 500 XP</div>
+  </div>
+  <div class="streak" id="streakDisplay">🔥 连续撤离: 0 天</div>
+</div>
+
+<!-- 货币 -->
+<div class="currencies">
+  <div class="cur"><span class="icon">⭐</span> 经验:<span class="val" id="curXP">0</span></div>
+  <div class="cur"><span class="icon">🎯</span> 情报点:<span class="val" id="curIntel">0</span></div>
+  <div class="cur"><span class="icon">🏅</span> 功勋点:<span class="val" id="curMerit">0</span></div>
+</div>
+
+<!-- 标签切换 -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('daily')">📋 每日任务</button>
+  <button class="tab-btn" onclick="switchTab('event')">⚡ 限时活动</button>
+  <button class="tab-btn" onclick="switchTab('custom')">📖 自定义主线</button>
+  <button class="tab-btn" onclick="switchTab('save')">💾 存档管理</button>
+  <button class="tab-btn" onclick="switchTab('admin')">⚙️ 后台管理</button>
+</div>
+
+<!-- 每日任务面板 -->
+<div class="section" id="panelDaily">
+  <h3>📋 今日战术行动</h3>
+  <div id="dailyTasks"></div>
+  <div style="margin-top:12px;font-size:0.7rem;color:#6a7a8a;">每日凌晨0点刷新 · 完成「核心行动」才算成功撤离</div>
+</div>
+
+<!-- 限时活动面板 -->
+<div class="section" id="panelEvent" style="display:none;">
+  <h3 class="event-title">⚡ 限时活动：暗区突围·知识夺取</h3>
+  <div class="event-banner">
+    <div class="big">⚠ 赛季末撤离倒计时</div>
+    <div class="timer" id="eventTimer">计算中...</div>
+    <div style="color:#c8d0d8;font-size:0.8rem;margin-top:4px;">完成全部主线任务，获得「绝境求生」称号</div>
+  </div>
+  <div id="eventTasks"></div>
+</div>
+
+<!-- 自定义主线面板 -->
+<div class="section" id="panelCustom" style="display:none;">
+  <h3>📖 自定义主线剧情</h3>
+  <p style="font-size:0.75rem;color:#6a7a8a;margin-bottom:12px;">创建你自己的学习战役，每个主线下可添加多个任务。任务会出现在下方的“自定义任务”区域。</p>
+  
+  <!-- 新增主线表单 -->
+  <div class="admin-section" style="border-left-color:var(--cyan);">
+    <h4>➕ 创建新主线</h4>
+    <div class="admin-row">
+      <label>主线名称</label>
+      <input type="text" id="newStoryName" placeholder="例：数学总攻">
+      <label>描述</label>
+      <input type="text" id="newStoryDesc" placeholder="攻克函数与导数" style="width:180px;">
+      <button class="btn btn-do btn-small" onclick="addStoryline()">创建主线</button>
+    </div>
+  </div>
+
+  <!-- 已创建的主线列表 -->
+  <div id="storylinesContainer"></div>
+
+  <!-- 自定义任务执行区 -->
+  <h3 style="margin-top:20px;">📝 自定义任务列表</h3>
+  <div id="customTasksContainer"></div>
+</div>
+
+<!-- 存档管理面板 -->
+<div class="section" id="panelSave" style="display:none;">
+  <h3>💾 存档管理</h3>
+  <p style="font-size:0.75rem;color:#6a7a8a;margin-bottom:12px;">手动存档当前进度，或读取以前保存的状态。</p>
+  <div id="saveSlots"></div>
+  <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;">
+    <button class="btn btn-export btn-small" onclick="exportFullBackup()">📤 导出完整备份</button>
+    <input type="file" id="importFullFile" style="display:none;" onchange="importFullBackup(event)">
+    <button class="btn btn-save btn-small" onclick="document.getElementById('importFullFile').click()">📥 导入完整备份</button>
+  </div>
+</div>
+
+<!-- 后台管理面板 -->
+<div class="section" id="panelAdmin" style="display:none;">
+  <h3>⚙️ 后台管理</h3>
+  <p style="font-size:0.75rem;color:#6a7a8a;margin-bottom:12px;">修改基础设置，保存后生效。</p>
+  <div class="admin-section"><h4>📅 活动截止日期</h4>
+    <div class="admin-row"><label>截止日期</label><input type="date" id="adminDeadline"><button class="btn btn-save btn-small" onclick="saveAdminSettings()">保存</button></div>
+  </div>
+  <div class="admin-section"><h4>🏆 段位经验值</h4><div id="adminRanks"></div><button class="btn btn-save btn-small" onclick="saveAdminRanks()">保存段位</button></div>
+  <div class="admin-section"><h4>📋 每日任务</h4><div id="adminDailyTasks"></div><button class="btn btn-save btn-small" onclick="saveAdminDailyTasks()">保存每日任务</button></div>
+  <div class="admin-section"><h4>⚡ 活动任务</h4><div id="adminEventTasks"></div><button class="btn btn-save btn-small" onclick="saveAdminEventTasks()">保存活动任务</button></div>
+  <div class="admin-section"><h4>⚠ 危险操作</h4><button class="btn btn-reset btn-small" onclick="resetAll()">重置游戏数据</button></div>
+</div>
+
+<script>
+// ==================== 默认配置 ====================
+const DEFAULT_CONFIG = {
+  deadline: '2026-09-01',
+  ranks: [
+    { name:'行动新兵', icon:'🔰', maxXP:500 },
+    { name:'突击干员', icon:'⚔️', maxXP:1500 },
+    { name:'战术专家', icon:'🎖️', maxXP:3500 },
+    { name:'传奇指挥官', icon:'👑', maxXP:99999 }
+  ],
+  dailyTasks: [
+    { id:'scout', name:'情报侦察', icon:'🔍', desc:'预习新课，标出1个疑点和1个重点', xp:10, intel:1, merit:0 },
+    { id:'repair', name:'装备整备', icon:'🔧', desc:'整理错题，一句话写清失误原因', xp:15, intel:0, merit:0 },
+    { id:'core', name:'核心行动', icon:'🎒', desc:'提炼3个最精华要点，成功撤离', xp:30, intel:0, merit:1 }
+  ],
+  eventTasks: [
+    { id:'e1', name:'主线1：战术盘点', icon:'🗺️', desc:'作业分三级', xp:50, intel:2, merit:1, repeatable:false },
+    { id:'e2', name:'主线2：弱点强攻', icon:'💀', desc:'硬磕15分钟', xp:40, intel:1, merit:2, repeatable:true },
+    { id:'e3', name:'主线3：最终撤离', icon:'🚁', desc:'快速过一遍', xp:100, intel:5, merit:5, repeatable:false },
+    { id:'e4', name:'支线：合作共赢', icon:'🤝', desc:'互相讲解', xp:60, intel:3, merit:2, repeatable:false }
+  ],
+  // 自定义主线数据
+  storylines: []
+};
+
+// ==================== 存储键 ====================
+const STORAGE_KEY = 'evacuation_mission_data';
+const CONFIG_KEY = 'evacuation_config';
+const SAVE_SLOTS_KEY = 'evacuation_save_slots';
+const CUSTOM_PROGRESS_KEY = 'evacuation_custom_progress'; // 自定义任务完成情况
+
+function loadData() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) return JSON.parse(raw);
+  return { xp:0, intel:0, merit:0, streak:0, lastCoreDate:null, dailyDone:{}, eventDone:{}, customDone:{} };
+}
+function saveData(d) { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+
+function loadConfig() {
+  const raw = localStorage.getItem(CONFIG_KEY);
+  if (raw) {
+    const c = JSON.parse(raw);
+    // 确保有storylines字段
+    if (!c.storylines) c.storylines = [];
+    return c;
+  }
+  return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+}
+function saveConfig(c) { localStorage.setItem(CONFIG_KEY, JSON.stringify(c)); }
+
+function loadSaveSlots() {
+  const raw = localStorage.getItem(SAVE_SLOTS_KEY);
+  return raw ? JSON.parse(raw) : { A:null, B:null, C:null };
+}
+function saveSaveSlots(s) { localStorage.setItem(SAVE_SLOTS_KEY, JSON.stringify(s)); }
+
+let data = loadData();
+let config = loadConfig();
+let saveSlots = loadSaveSlots();
+
+// ==================== 段位计算 ====================
+function getRank(xp) {
+  let cumulative = 0;
+  for (let i = 0; i < config.ranks.length; i++) {
+    cumulative += config.ranks[i].maxXP;
+    if (xp < cumulative) {
+      const prev = i === 0 ? 0 : cumulative - config.ranks[i].maxXP;
+      return { ...config.ranks[i], index:i, current:xp - prev, max:config.ranks[i].maxXP, total:cumulative };
+    }
+  }
+  const last = config.ranks[config.ranks.length-1];
+  return { ...last, index:config.ranks.length-1, current:last.maxXP, max:last.maxXP, total:99999 };
+}
+
+// ==================== 渲染 ====================
+function renderAll() {
+  const rank = getRank(data.xp);
+  document.getElementById('rankIcon').textContent = rank.icon;
+  document.getElementById('rankName').textContent = rank.name;
+  document.getElementById('xpBar').style.width = Math.min(100, (rank.current/rank.max)*100) + '%';
+  document.getElementById('xpText').textContent = `${rank.current} / ${rank.max} XP`;
+  document.getElementById('streakDisplay').textContent = `🔥 连续撤离: ${data.streak} 天`;
+  document.getElementById('curXP').textContent = data.xp;
+  document.getElementById('curIntel').textContent = data.intel;
+  document.getElementById('curMerit').textContent = data.merit;
+
+  renderDailyTasks();
+  renderEventTasks();
+  renderCustomPanel();
+  renderSaveSlots();
+  renderAdminPanel();
+  updateEventTimer();
+}
+
+// ==================== 每日任务 ====================
+function isNewDay(d) { return !d || new Date().toLocaleDateString('zh-CN') !== d; }
+function renderDailyTasks() {
+  const container = document.getElementById('dailyTasks');
+  if (isNewDay(data.lastCoreDate)) {
+    if (data.lastCoreDate && !data.dailyDone.core) data.streak = 0;
+    data.dailyDone = {};
+  }
+  container.innerHTML = config.dailyTasks.map(t => {
+    const done = data.dailyDone[t.id] || false;
+    return `<div class="task-card ${done?'done':''}">
+      <div class="task-icon">${t.icon}</div>
+      <div class="task-info"><div class="task-name">${t.name}</div><div class="task-reward">+${t.xp}XP ${t.intel?'+'+t.intel+'情报':''} ${t.merit?'+'+t.merit+'功勋':''}</div><div style="font-size:0.75rem;color:#6a7a8a;">${t.desc}</div></div>
+      <button class="btn ${done?'btn-done':'btn-do'}" ${done?'disabled':''} onclick="${done?'':`completeDaily('${t.id}')`}">${done?'✅ 已完成':'▶ 执行'}</button>
+    </div>`;
+  }).join('');
+}
+function completeDaily(id) {
+  const t = config.dailyTasks.find(x=>x.id===id);
+  if (!t || data.dailyDone[id]) return;
+  data.dailyDone[id] = true;
+  data.xp += t.xp; data.intel += t.intel; data.merit += t.merit;
+  if (id==='core') {
+    data.lastCoreDate = new Date().toLocaleDateString('zh-CN');
+    data.streak++;
+    if (data.streak%7===0) { data.merit+=5; alert(`🎉 连续撤离 ${data.streak} 天！+5功勋`); }
+  }
+  saveData(data); renderAll();
+}
+
+// ==================== 活动任务 ====================
+function renderEventTasks() {
+  document.getElementById('eventTasks').innerHTML = config.eventTasks.map(t => {
+    const done = data.eventDone[t.id] || false;
+    const show = done && !t.repeatable;
+    return `<div class="task-card ${show?'done':''}">
+      <div class="task-icon">${t.icon}</div>
+      <div class="task-info"><div class="task-name">${t.name}</div><div class="task-reward">+${t.xp}XP ${t.intel?'+'+t.intel+'情报':''} ${t.merit?'+'+t.merit+'功勋':''}</div><div style="font-size:0.75rem;color:#6a7a8a;">${t.desc}</div></div>
+      <button class="btn ${show?'btn-done':'btn-event'}" ${show?'disabled':''} onclick="${show?'':`completeEvent('${t.id}')`}">${show?'✅ 已完成':(t.repeatable?'🔄 可重复':'⚡ 执行')}</button>
+    </div>`;
+  }).join('');
+}
+function completeEvent(id) {
+  const t = config.eventTasks.find(x=>x.id===id);
+  if (!t) return;
+  if (!t.repeatable && data.eventDone[id]) return;
+  data.xp += t.xp; data.intel += t.intel; data.merit += t.merit;
+  if (!t.repeatable) data.eventDone[id] = true;
+  if (id==='e3') setTimeout(()=>alert('🏆 获得「绝境求生」称号！'),300);
+  saveData(data); renderAll();
+}
+
+// ==================== 自定义主线系统 ====================
+function renderCustomPanel() {
+  const storyContainer = document.getElementById('storylinesContainer');
+  let html = '';
+  config.storylines.forEach((story, idx) => {
+    html += `<div class="storyline-card">
+      <div class="storyline-header">
+        <span class="story-title">📖 ${story.name}</span>
+        <span style="font-size:0.7rem;color:#6a7a8a;">${story.desc}</span>
+        <button class="btn btn-save btn-small" onclick="addTaskToStory(${idx})">➕ 添加任务</button>
+        <button class="btn btn-danger btn-small" onclick="deleteStoryline(${idx})">🗑️ 删除主线</button>
+      </div>
+      <div class="custom-task-list">
+        ${(story.tasks || []).map((t, tidx) => {
+          const done = data.customDone && data.customDone[story.id+'_'+t.id] ? true : false;
+          const repeat = t.repeatable || false;
+          return `<div class="task-card ${done && !repeat ? 'done' : ''}" style="margin:4px 0;">
+            <span>${t.icon||'📌'}</span>
+            <div style="flex:1;"><strong>${t.name}</strong><br><span style="font-size:0.7rem;">+${t.xp}XP +${t.intel}情报 +${t.merit}功勋</span></div>
+            <button class="btn ${done && !repeat ? 'btn-done' : 'btn-do'} btn-small" ${done && !repeat ? 'disabled' : ''} onclick="completeCustomTask('${story.id}', '${t.id}', ${repeat})">${done && !repeat ? '✅' : '▶'}</button>
+            <button class="btn btn-danger btn-small" onclick="deleteTaskFromStory(${idx}, ${tidx})">✕</button>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  });
+  storyContainer.innerHTML = html || '<p style="color:#6a7a8a;">暂无自定义主线，创建一个吧。</p>';
+}
+
+function addStoryline() {
+  const name = document.getElementById('newStoryName').value.trim();
+  const desc = document.getElementById('newStoryDesc').value.trim();
+  if (!name) return alert('请输入主线名称');
+  const id = 'story_' + Date.now();
+  config.storylines.push({ id, name, desc, tasks: [] });
+  saveConfig(config);
+  renderAll();
+  document.getElementById('newStoryName').value = '';
+  document.getElementById('newStoryDesc').value = '';
+}
+
+function deleteStoryline(idx) {
+  if (!confirm('确定删除该主线及其所有任务吗？')) return;
+  config.storylines.splice(idx, 1);
+  saveConfig(config);
+  renderAll();
+}
+
+function addTaskToStory(storyIdx) {
+  const name = prompt('任务名称：');
+  if (!name) return;
+  const icon = prompt('图标（emoji）：', '📌');
+  const xp = parseInt(prompt('经验奖励：', '20')) || 20;
+  const intel = parseInt(prompt('情报点奖励：', '1')) || 1;
+  const merit = parseInt(prompt('功勋点奖励：', '1')) || 1;
+  const repeatable = confirm('是否可重复完成？');
+  const taskId = 'ctask_' + Date.now();
+  config.storylines[storyIdx].tasks.push({
+    id: taskId, name, icon: icon || '📌', xp, intel, merit, repeatable
+  });
+  saveConfig(config);
+  renderAll();
+}
+
+function deleteTaskFromStory(storyIdx, taskIdx) {
+  if (!confirm('删除这个任务？')) return;
+  config.storylines[storyIdx].tasks.splice(taskIdx, 1);
+  saveConfig(config);
+  renderAll();
+}
+
+function completeCustomTask(storyId, taskId, repeatable) {
+  if (!data.customDone) data.customDone = {};
+  const key = storyId + '_' + taskId;
+  if (!repeatable && data.customDone[key]) return;
+  // 找到任务数据以获取奖励
+  const story = config.storylines.find(s => s.id === storyId);
+  if (!story) return;
+  const task = story.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  data.xp += task.xp;
+  data.intel += task.intel;
+  data.merit += task.merit;
+  if (!repeatable) data.customDone[key] = true;
+  saveData(data);
+  renderAll();
+}
+
+// ==================== 存档 ====================
+function renderSaveSlots() {
+  const container = document.getElementById('saveSlots');
+  container.innerHTML = ['A','B','C'].map(slot => {
+    const s = saveSlots[slot];
+    return `<div class="save-slot">
+      <div class="slot-icon">${s ? '📦' : '📭'}</div>
+      <div class="slot-info"><div class="slot-name">槽 ${slot}</div><div class="slot-time">${s ? '保存时间：'+s.time : '空'}</div>${s ? `<div>⭐${s.data.xp}XP 🎯${s.data.intel}情报 🏅${s.data.merit}功勋</div>` : ''}</div>
+      <button class="btn btn-save btn-small" onclick="saveToSlot('${slot}')">💾 覆盖</button>
+      ${s ? `<button class="btn btn-load btn-small" onclick="loadFromSlot('${slot}')">📥 读取</button>` : ''}
+    </div>`;
+  }).join('');
+}
+function saveToSlot(slot) {
+  saveSlots[slot] = { data: JSON.parse(JSON.stringify(data)), time: new Date().toLocaleString('zh-CN') };
+  saveSaveSlots(saveSlots);
+  renderAll();
+  alert(`✅ 已保存至槽 ${slot}`);
+}
+function loadFromSlot(slot) {
+  const s = saveSlots[slot];
+  if (!s) return alert('空槽');
+  if (!confirm('读取将覆盖当前进度，确定？')) return;
+  data = JSON.parse(JSON.stringify(s.data));
+  saveData(data);
+  renderAll();
+  alert(`📥 槽 ${slot} 读取成功`);
+}
+function exportFullBackup() {
+  const backup = { config, data, saveSlots, time: new Date().toLocaleString() };
+  const blob = new Blob([JSON.stringify(backup,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '撤离行动_完整备份.json';
+  a.click();
+}
+function importFullBackup(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const json = JSON.parse(ev.target.result);
+      if (json.config) { config = json.config; saveConfig(config); }
+      if (json.data) { data = json.data; saveData(data); }
+      if (json.saveSlots) { saveSlots = json.saveSlots; saveSaveSlots(saveSlots); }
+      renderAll();
+      alert('✅ 备份导入成功');
+    } catch(ex) { alert('❌ 文件格式错误'); }
+  };
+  reader.readAsText(file);
+}
+
+// ==================== 后台管理 ====================
+function renderAdminPanel() {
+  document.getElementById('adminDeadline').value = config.deadline;
+  document.getElementById('adminRanks').innerHTML = config.ranks.map((r,i) => `
+    <div class="admin-row"><label>段${i+1}</label><input type="text" value="${r.name}" data-rankidx="${i}" data-field="name"><input type="text" value="${r.icon}" data-rankidx="${i}" data-field="icon" style="width:60px;"><input type="number" value="${r.maxXP}" data-rankidx="${i}" data-field="maxXP" style="width:90px;"></div>`).join('');
+  document.getElementById('adminDailyTasks').innerHTML = config.dailyTasks.map((t,i) => `
+    <div class="admin-row"><label>${t.id}</label><input type="text" value="${t.name}" data-dailyidx="${i}" data-field="name"><input type="text" value="${t.icon}" data-dailyidx="${i}" data-field="icon" style="width:60px;"><input type="text" value="${t.desc}" data-dailyidx="${i}" data-field="desc" style="width:140px;"><input type="number" value="${t.xp}" data-dailyidx="${i}" data-field="xp" style="width:60px;"><input type="number" value="${t.intel}" data-dailyidx="${i}" data-field="intel" style="width:60px;"><input type="number" value="${t.merit}" data-dailyidx="${i}" data-field="merit" style="width:60px;"></div>`).join('');
+  document.getElementById('adminEventTasks').innerHTML = config.eventTasks.map((t,i) => `
+    <div class="admin-row"><label>${t.id}</label><input type="text" value="${t.name}" data-eventidx="${i}" data-field="name"><input type="text" value="${t.icon}" data-eventidx="${i}" data-field="icon" style="width:60px;"><input type="text" value="${t.desc}" data-eventidx="${i}" data-field="desc" style="width:140px;"><input type="number" value="${t.xp}" data-eventidx="${i}" data-field="xp" style="width:60px;"><input type="number" value="${t.intel}" data-eventidx="${i}" data-field="intel" style="width:60px;"><input type="number" value="${t.merit}" data-eventidx="${i}" data-field="merit" style="width:60px;"><label>可重复</label><input type="checkbox" ${t.repeatable?'checked':''} data-eventidx="${i}" data-field="repeatable"></div>`).join('');
+}
+function saveAdminSettings() { config.deadline = document.getElementById('adminDeadline').value; saveConfig(config); renderAll(); }
+function saveAdminRanks() {
+  document.querySelectorAll('#adminRanks .admin-row').forEach(row => {
+    const idx = row.querySelector('[data-rankidx]').dataset.rankidx;
+    row.querySelectorAll('[data-field]').forEach(inp => {
+      if (inp.dataset.field==='maxXP') config.ranks[idx][inp.dataset.field] = parseInt(inp.value)||0;
+      else config.ranks[idx][inp.dataset.field] = inp.value;
+    });
+  });
+  saveConfig(config); renderAll(); alert('✅ 段位已保存');
+}
+function saveAdminDailyTasks() {
+  document.querySelectorAll('#adminDailyTasks .admin-row').forEach(row => {
+    const idx = row.querySelector('[data-dailyidx]').dataset.dailyidx;
+    row.querySelectorAll('[data-field]').forEach(inp => {
+      if (['xp','intel','merit'].includes(inp.dataset.field)) config.dailyTasks[idx][inp.dataset.field] = parseInt(inp.value)||0;
+      else config.dailyTasks[idx][inp.dataset.field] = inp.value;
+    });
+  });
+  saveConfig(config); renderAll(); alert('✅ 每日任务已保存');
+}
+function saveAdminEventTasks() {
+  document.querySelectorAll('#adminEventTasks .admin-row').forEach(row => {
+    const idx = row.querySelector('[data-eventidx]').dataset.eventidx;
+    row.querySelectorAll('[data-field]').forEach(inp => {
+      if (inp.dataset.field==='repeatable') config.eventTasks[idx][inp.dataset.field] = inp.checked;
+      else if (['xp','intel','merit'].includes(inp.dataset.field)) config.eventTasks[idx][inp.dataset.field] = parseInt(inp.value)||0;
+      else config.eventTasks[idx][inp.dataset.field] = inp.value;
+    });
+  });
+  saveConfig(config); renderAll(); alert('✅ 活动任务已保存');
+}
+
+// ==================== 标签切换 ====================
+function switchTab(tab) {
+  const tabs = ['daily','event','custom','save','admin'];
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', tabs[i]===tab));
+  document.getElementById('panelDaily').style.display = tab==='daily'?'block':'none';
+  document.getElementById('panelEvent').style.display = tab==='event'?'block':'none';
+  document.getElementById('panelCustom').style.display = tab==='custom'?'block':'none';
+  document.getElementById('panelSave').style.display = tab==='save'?'block':'none';
+  document.getElementById('panelAdmin').style.display = tab==='admin'?'block':'none';
+}
+
+function resetAll() {
+  if (confirm('重置所有经验/情报/功勋/任务进度吗？')) {
+    localStorage.removeItem(STORAGE_KEY);
+    data = loadData();
+    renderAll();
+  }
+}
+
+function updateEventTimer() {
+  const el = document.getElementById('eventTimer');
+  const diff = new Date(config.deadline) - new Date();
+  if (diff <= 0) { el.textContent = '⚠ 活动已结束'; return; }
+  const d = Math.floor(diff/(1000*60*60*24));
+  const h = Math.floor((diff%(1000*60*60*24))/(1000*60*60));
+  el.textContent = `⏳ 剩余 ${d} 天 ${h} 小时`;
+}
+
+// ==================== 启动 ====================
+renderAll();
+setInterval(updateEventTimer, 60000);
+</script>
+</body>
+</html>
